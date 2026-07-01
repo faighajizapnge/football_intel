@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Football Intel — Live Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pitch-dark:#081912;
+    --pitch-mid:#0f2b1e;
+    --pitch-card:#123626;
+    --chalk:#EDEDE3;
+    --chalk-dim:#9fb3a7;
+    --gold:#F2B705;
+    --live:#52D68A;
+    --line:rgba(237,237,227,0.12);
+    --line-strong:rgba(237,237,227,0.22);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%, #14351f 0%, var(--pitch-dark) 55%);
+    color:var(--chalk);
+    font-family:'Work Sans',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;}
+
+  /* ---------- pitch line texture ---------- */
+  .pitch-lines{
+    position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0.5;
+  }
+  .pitch-lines svg{width:100%;height:100%;}
+
+  /* ---------- layout shell ---------- */
+  .wrap{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:0 24px 80px;}
+
+  /* ---------- ticker ---------- */
+  .ticker-bar{
+    background:var(--pitch-mid);
+    border-bottom:1px solid var(--line);
+    overflow:hidden;
+    white-space:nowrap;
+    position:relative;
+  }
+  .ticker-bar::before{
+    content:"";position:absolute;inset:0;z-index:2;
+    background:linear-gradient(90deg,var(--pitch-mid) 0%, transparent 6%, transparent 94%, var(--pitch-mid) 100%);
+    pointer-events:none;
+  }
+  .ticker-track{
+    display:inline-flex;align-items:center;gap:48px;
+    padding:10px 0;
+    animation:scroll-left 38s linear infinite;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;letter-spacing:0.02em;color:var(--chalk-dim);
+  }
+  @keyframes scroll-left{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .ticker-item{display:inline-flex;align-items:center;gap:10px;}
+  .live-dot{
+    width:7px;height:7px;border-radius:50%;background:var(--live);
+    box-shadow:0 0 0 0 rgba(82,214,138,0.6);
+    animation:pulse 1.8s ease-out infinite;flex:none;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(82,214,138,0.55);}
+    70%{box-shadow:0 0 0 7px rgba(82,214,138,0);}
+    100%{box-shadow:0 0 0 0 rgba(82,214,138,0);}
+  }
+
+  /* ---------- header / hero ---------- */
+  header.hero{padding:56px 0 40px;position:relative;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--gold);
+    letter-spacing:0.16em;text-transform:uppercase;margin:0 0 14px;
+  }
+  h1.title{
+    font-family:'Big Shoulders Display',sans-serif;
+    font-weight:800;text-transform:uppercase;
+    font-size:clamp(40px,7vw,76px);line-height:0.92;letter-spacing:0.01em;
+    margin:0 0 18px;
+  }
+  h1.title span{color:var(--gold);}
+  .subtitle{
+    color:var(--chalk-dim);font-size:16px;max-width:520px;line-height:1.55;margin:0;
+  }
+
+  /* ---------- ask panel ---------- */
+  .ask-panel{
+    margin-top:36px;
+    background:var(--pitch-card);
+    border:1px solid var(--line-strong);
+    border-radius:14px;
+    padding:22px;
+  }
+  .ask-label{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--chalk-dim);
+    text-transform:uppercase;letter-spacing:0.12em;margin:0 0 12px;
+  }
+  form.ask-form{display:flex;gap:10px;}
+  input.ask-input{
+    flex:1;background:var(--pitch-dark);border:1px solid var(--line-strong);
+    border-radius:9px;padding:14px 16px;color:var(--chalk);font-size:15px;
+    font-family:'Work Sans',sans-serif;outline:none;
+    transition:border-color .15s ease;
+  }
+  input.ask-input::placeholder{color:#5f7568;}
+  input.ask-input:focus{border-color:var(--gold);}
+  button.ask-btn{
+    background:var(--gold);color:#12200f;border:none;border-radius:9px;
+    padding:0 22px;font-family:'Big Shoulders Display',sans-serif;font-weight:700;
+    font-size:16px;text-transform:uppercase;letter-spacing:0.03em;cursor:pointer;
+    transition:filter .15s ease, transform .15s ease;
+  }
+  button.ask-btn:hover{filter:brightness(1.08);}
+  button.ask-btn:active{transform:scale(0.98);}
+  button.ask-btn:focus-visible, input.ask-input:focus-visible, .chip:focus-visible{
+    outline:2px solid var(--gold);outline-offset:2px;
+  }
+  button.ask-btn:disabled{opacity:0.6;cursor:progress;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .chip{
+    background:transparent;border:1px solid var(--line-strong);color:var(--chalk-dim);
+    border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;
+    font-family:'Work Sans',sans-serif;transition:border-color .15s ease,color .15s ease;
+  }
+  .chip:hover{border-color:var(--gold);color:var(--chalk);}
+
+  /* ---------- results ---------- */
+  #results{margin-top:36px;display:flex;flex-direction:column;gap:18px;}
+
+  .status-line{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--chalk-dim);
+    display:flex;align-items:center;gap:10px;
+  }
+  .spinner{
+    width:14px;height:14px;border-radius:50%;
+    border:2px solid var(--line-strong);border-top-color:var(--gold);
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){
+    .spinner{animation:none;}
+    .ticker-track{animation:none;}
+    .live-dot{animation:none;}
+  }
+
+  .card{
+    background:var(--pitch-card);border:1px solid var(--line);border-radius:14px;
+    padding:22px;display:flex;gap:18px;
+  }
+  .card-badge{
+    width:64px;height:64px;border-radius:10px;flex:none;
+    background:var(--pitch-dark);border:1px solid var(--line-strong);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+  .card-badge img{width:100%;height:100%;object-fit:contain;padding:6px;}
+  .card-badge .fallback{
+    font-family:'Big Shoulders Display',sans-serif;font-weight:800;font-size:22px;color:var(--gold);
+  }
+  .card-body{flex:1;min-width:0;}
+  .card-name{
+    font-family:'Big Shoulders Display',sans-serif;font-weight:700;text-transform:uppercase;
+    font-size:24px;margin:0 0 4px;letter-spacing:0.01em;
+  }
+  .card-kind{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--gold);
+    text-transform:uppercase;letter-spacing:0.1em;margin:0 0 12px;
+  }
+  .card-summary{font-size:14.5px;line-height:1.6;color:var(--chalk-dim);margin:0 0 14px;}
+
+  .score-row{
+    display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;
+  }
+  .score-tag{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;
+    background:var(--pitch-dark);border:1px solid var(--line-strong);
+    border-radius:8px;padding:8px 12px;color:var(--chalk);
+  }
+  .score-tag b{color:var(--gold);}
+
+  .facts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;}
+  .facts li{font-size:13px;color:var(--chalk-dim);border-top:1px dashed var(--line);padding-top:6px;}
+  .facts li b{color:var(--chalk);font-weight:600;}
+
+  .source-note{
+    margin-top:14px;font-size:11.5px;color:#5f7568;font-family:'IBM Plex Mono',monospace;
+  }
+
+  .error-card{
+    border-color:rgba(242,120,5,0.4);color:#f0c98a;font-size:14px;
+    font-family:'Work Sans',sans-serif;
+  }
+
+  /* ---------- quick leagues ---------- */
+  .leagues{margin-top:56px;}
+  .section-label{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--chalk-dim);
+    text-transform:uppercase;letter-spacing:0.12em;margin:0 0 14px;
+    border-top:1px solid var(--line);padding-top:18px;
+  }
+  .league-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+  .league-btn{
+    background:var(--pitch-card);border:1px solid var(--line);border-radius:10px;
+    padding:16px;text-align:left;cursor:pointer;color:var(--chalk);
+    font-family:'Work Sans',sans-serif;font-size:14px;font-weight:600;
+    transition:border-color .15s ease,transform .15s ease;
+  }
+  .league-btn:hover{border-color:var(--gold);transform:translateY(-1px);}
+
+  footer{
+    margin-top:60px;padding-top:20px;border-top:1px solid var(--line);
+    font-size:12px;color:#5f7568;font-family:'IBM Plex Mono',monospace;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  }
+
+  @media (max-width:560px){
+    .card{flex-direction:column;}
+    .facts{grid-template-columns:1fr;}
+    footer{flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+
+<div class="pitch-lines">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMin slice">
+    <line x1="0" y1="300" x2="1000" y2="300" stroke="#EDEDE3" stroke-width="1"/>
+    <circle cx="500" cy="300" r="80" fill="none" stroke="#EDEDE3" stroke-width="1"/>
+    <circle cx="500" cy="300" r="2.5" fill="#EDEDE3"/>
+    <rect x="0" y="220" width="60" height="160" fill="none" stroke="#EDEDE3" stroke-width="1"/>
+    <rect x="940" y="220" width="60" height="160" fill="none" stroke="#EDEDE3" stroke-width="1"/>
+  </svg>
+</div>
+
+<div class="ticker-bar">
+  <div class="ticker-track" id="tickerTrack">
+    <span class="ticker-item"><span class="live-dot"></span>LOADING LIVE FEED…</span>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <p class="eyebrow">Autonomous match-day agent</p>
+    <h1 class="title">Football<br>Intel<span>.</span></h1>
+    <p class="subtitle">Ask about any club, player, or league. The agent searches live sources, pulls the crest, and gives you the state of play — right now.</p>
+
+    <div class="ask-panel">
+      <p class="ask-label">Ask the agent</p>
+      <form class="ask-form" id="askForm">
+        <input type="text" class="ask-input" id="askInput" placeholder="e.g. Real Madrid, Premier League table, Bukayo Saka…" autocomplete="off">
+        <button type="submit" class="ask-btn" id="askBtn">Fetch</button>
+      </form>
+      <div class="chips">
+        <button type="button" class="chip" data-q="Arsenal FC">Arsenal</button>
+        <button type="button" class="chip" data-q="Real Madrid">Real Madrid</button>
+        <button type="button" class="chip" data-q="Premier League table">Premier League table</button>
+        <button type="button" class="chip" data-q="Champions League latest news">Champions League</button>
+        <button type="button" class="chip" data-q="Kylian Mbappe">Mbappé</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="results"></div>
+
+  <div class="leagues">
+    <p class="section-label">Quick leagues</p>
+    <div class="league-grid">
+      <button class="league-btn" data-q="English Premier League latest results and standings">Premier League</button>
+      <button class="league-btn" data-q="La Liga latest results and standings">La Liga</button>
+      <button class="league-btn" data-q="Serie A latest results and standings">Serie A</button>
+      <button class="league-btn" data-q="Bundesliga latest results and standings">Bundesliga</button>
+      <button class="league-btn" data-q="Ligue 1 latest results and standings">Ligue 1</button>
+      <button class="league-btn" data-q="UEFA Champions League latest results">Champions League</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>Football Intel — live agent</span>
+    <span>Data: web search + TheSportsDB · Info may be incomplete, verify before betting or reporting</span>
+  </footer>
+</div>
+
+<script>
+const resultsEl = document.getElementById('results');
+const tickerTrack = document.getElementById('tickerTrack');
+
+async function callAgent(promptText){
+  const res = await fetch("/api/agent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: promptText })
+  });
+  const data = await res.json();
+  if(!res.ok){
+    throw new Error(data.error || "Agent error");
+  }
+  const text = (data.content || [])
+    .filter(b => b.type === "text")
+    .map(b => b.text)
+    .join("\n")
+    .replace(/```json|```/g, "")
+    .trim();
+  return JSON.parse(text);
+}
+
+async function fetchBadge(name){
+  try{
+    const res = await fetch(`https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t=${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if(data && data.teams && data.teams[0] && data.teams[0].strTeamBadge){
+      return data.teams[0].strTeamBadge;
+    }
+  }catch(e){}
+  try{
+    const res = await fetch(`https://www.thesportsdb.com/api/v1/json/3/searchplayers.php?p=${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if(data && data.player && data.player[0]){
+      return data.player[0].strCutout || data.player[0].strThumb || null;
+    }
+  }catch(e){}
+  return null;
+}
+
+function initials(name){
+  return name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+}
+
+function renderLoading(){
+  resultsEl.innerHTML = `<div class="status-line"><span class="spinner"></span> Agent is searching live sources…</div>`;
+}
+
+function renderError(){
+  resultsEl.innerHTML = `<div class="card error-card">Couldn't reach the agent just now. Try again in a moment, or try a different query.</div>`;
+}
+
+async function renderResult(data){
+  const badge = await fetchBadge(data.name || '');
+  const kindLabel = {club:'Club', player:'Player', league:'League', match:'Match'}[data.kind] || 'Result';
+
+  const scoresHtml = (data.scores||[]).map(s =>
+    `<div class="score-tag">${escapeHtml(s.label)} <b>${escapeHtml(s.value)}</b></div>`
+  ).join('');
+
+  const factsHtml = (data.facts||[]).map(f =>
+    `<li><b>${escapeHtml(f.label)}:</b> ${escapeHtml(f.value)}</li>`
+  ).join('');
+
+  resultsEl.innerHTML = `
+    <div class="card">
+      <div class="card-badge">
+        ${badge ? `<img src="${badge}" alt="${escapeHtml(data.name||'')}" onerror="this.parentElement.innerHTML='<span class=fallback>${escapeHtml(initials(data.name||'?'))}</span>'">` : `<span class="fallback">${escapeHtml(initials(data.name||'?'))}</span>`}
+      </div>
+      <div class="card-body">
+        <p class="card-kind">${kindLabel}</p>
+        <h2 class="card-name">${escapeHtml(data.name||'')}</h2>
+        ${scoresHtml ? `<div class="score-row">${scoresHtml}</div>` : ''}
+        <p class="card-summary">${escapeHtml(data.summary||'')}</p>
+        ${factsHtml ? `<ul class="facts">${factsHtml}</ul>` : ''}
+        <p class="source-note">${escapeHtml(data.sourceNote || 'Live web search')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function runQuery(q){
+  if(!q || !q.trim()) return;
+  renderLoading();
+  document.getElementById('askBtn').disabled = true;
+  try{
+    const data = await callAgent(q);
+    await renderResult(data);
+  }catch(e){
+    renderError();
+  }finally{
+    document.getElementById('askBtn').disabled = false;
+  }
+}
+
+document.getElementById('askForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = document.getElementById('askInput').value;
+  runQuery(q);
+});
+
+document.querySelectorAll('.chip, .league-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const q = btn.getAttribute('data-q');
+    document.getElementById('askInput').value = q;
+    runQuery(q);
+  });
+});
+
+// ---- ticker: load a rotating headline feed on page load ----
+async function loadTicker(){
+  try{
+    const data = await callAgent("Give me 6 short current football (soccer) headlines or latest scores across major leagues worldwide, as items in the 'facts' array with label as the competition and value as the headline/score.");
+    const items = (data.facts || []).map(f => `<span class="ticker-item"><span class="live-dot"></span>${escapeHtml(f.label)} — ${escapeHtml(f.value)}</span>`);
+    if(items.length){
+      // duplicate for seamless loop
+      tickerTrack.innerHTML = items.join('') + items.join('');
+    } else {
+      tickerTrack.innerHTML = `<span class="ticker-item">Ask the agent below to get started.</span>`;
+    }
+  }catch(e){
+    tickerTrack.innerHTML = `<span class="ticker-item">Live feed unavailable — try asking the agent below.</span>`;
+  }
+}
+loadTicker();
+</script>
+</body>
+</html>
